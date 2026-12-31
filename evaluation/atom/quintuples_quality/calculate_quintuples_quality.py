@@ -163,8 +163,18 @@ async def calculate_comprehensive_metrics(quintuples, gold_quintuples, lg_kg_con
     similarity_matrix = cosine_similarity(quintuple_embeddings, gold_quintuple_embeddings)
     
     def is_empty_temporal(value):
-        """Check if temporal value is empty (None, '', or 'None')"""
-        return value is None or value == '' or str(value).lower() == 'none'
+        """Check if temporal value is empty.
+
+        Empty means None, '', 'None', or an empty list. t_start / t_end are stored
+        as lists (e.g. [] or ['15-03-2020']), so an empty list -- or its string
+        form '[]' after a CSV/pickle round trip -- must also count as empty.
+        Otherwise HALL_t can never be counted and those pairs fall into OM_t.
+        """
+        if value is None:
+            return True
+        if isinstance(value, (list, tuple)):
+            return all(is_empty_temporal(v) for v in value)
+        return str(value).strip().lower() in ('', 'none', '[]', '()')
     
     def temporal_similar(pred_val, gold_val):
         """Check if temporal values are similar using dateparser for robust date comparison"""
